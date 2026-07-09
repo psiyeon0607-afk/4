@@ -1,0 +1,1424 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>의료 및 약국 서비스 앱</title>
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Noto Sans KR", "Malgun Gothic", sans-serif; }
+    body { background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; }
+
+    .phone-wrapper {
+      width: 360px; height: 640px; background-color: #ffffff;
+      border-radius: 30px; box-shadow: 0 12px 36px rgba(0,0,0,0.15);
+      overflow: hidden; display: flex; flex-direction: column; position: relative;
+    }
+
+    .logo-area {
+      height: 180px; background: linear-gradient(135deg, #1A73E8 0%, #0d47a1 100%);
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      width: 100%; gap: 10px; flex-shrink: 0;
+    }
+    .logo-pill-wrap { display: flex; align-items: center; gap: 12px; }
+    .pill-box { width: 44px; height: 72px; display: flex; flex-direction: column; transform: rotate(-35deg); border-radius: 22px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.25); }
+    .pill-top { flex: 1; background-color: #ffffff; }
+    .pill-bottom { flex: 1; background-color: #FF4D6D; }
+    .logo-text { color: white; font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+    .logo-sub { color: rgba(255,255,255,0.75); font-size: 11px; letter-spacing: 0.5px; }
+
+    .page { display: none; width: 100%; height: 100%; flex-direction: column; }
+    .page.active { display: flex; }
+
+    .form-area { flex: 1; padding: 28px 24px 20px; display: flex; flex-direction: column; overflow-y: auto; }
+    .auth-title { font-size: 22px; font-weight: 700; color: #111; margin-bottom: 6px; }
+    .auth-subtitle { font-size: 13px; color: #888; margin-bottom: 24px; }
+    .field-wrap { margin-bottom: 14px; }
+    .field-label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 6px; display: block; }
+    .field-input { width: 100%; height: 46px; border: 1.5px solid #ddd; border-radius: 10px; padding: 0 14px; font-size: 14px; outline: none; background: #fafafa; transition: border-color 0.2s, background 0.2s; color: #222; }
+    .field-input:focus { border-color: #1A73E8; background: #fff; }
+    .field-input.error { border-color: #e53935; background: #fff5f5; }
+    .field-error { font-size: 11px; color: #e53935; margin-top: 5px; padding-left: 4px; display: none; }
+    .field-error.visible { display: block; }
+    .btn-primary { width: 100%; height: 48px; background-color: #1A73E8; color: white; border: none; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 6px; transition: background-color 0.2s, transform 0.1s; }
+    .btn-primary:hover { background-color: #155cb4; }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-secondary { width: 100%; height: 44px; background: #f0f2f5; color: #555; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 8px; transition: background 0.2s; }
+    .btn-secondary:hover { background: #e4e6eb; }
+    .divider-text { display: flex; align-items: center; gap: 10px; margin: 14px 0; color: #bbb; font-size: 12px; }
+    .divider-text::before, .divider-text::after { content: ''; flex: 1; height: 1px; background: #eee; }
+    .text-link { color: #1A73E8; font-size: 13px; cursor: pointer; font-weight: 600; text-decoration: none; }
+    .text-link:hover { text-decoration: underline; }
+    .auth-footer { text-align: center; margin-top: 12px; font-size: 13px; color: #888; }
+    .step-bar { display: flex; gap: 6px; margin-bottom: 24px; }
+    .step-seg { flex: 1; height: 4px; border-radius: 2px; background: #eee; }
+    .step-seg.done { background: #34a853; }
+    .step-seg.active { background: #1A73E8; }
+    .step-badge { display: inline-flex; align-items: center; gap: 6px; background: #E8F0FE; border-radius: 8px; padding: 8px 12px; margin-bottom: 18px; font-size: 12px; color: #1A73E8; font-weight: 600; }
+    .step-badge .material-icons { font-size: 16px; }
+
+    .home-header { height: 60px; background-color: #1A73E8; display: flex; justify-content: space-between; align-items: center; padding: 0 20px; color: white; flex-shrink: 0; }
+    .header-pill { width: 32px; height: 18px; background: linear-gradient(to right, #fff 50%, #FF4D6D 50%); border-radius: 10px; }
+    .home-content { flex: 1; padding: 20px; overflow-y: auto; background-color: #F4F7FA; padding-bottom: 70px; }
+    .welcome-section { margin-bottom: 15px; }
+    .welcome-section h3 { font-size: 18px; color: #333; font-weight: 700; line-height: 1.4; }
+    .main-banner { width: 100%; height: 80px; background: linear-gradient(135deg, #1A73E8, #4285F4); border-radius: 12px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; color: white; }
+    .banner-text { font-size: 13px; font-weight: 700; }
+    .banner-icon { font-size: 32px; opacity: 0.9; }
+    .service-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+    .service-card { background-color: #ffffff; border-radius: 16px; padding: 20px 15px; display: flex; flex-direction: column; align-items: center; box-shadow: 0 4px 12px rgba(0,0,0,0.05); text-align: center; }
+    .card-icon-box { width: 50px; height: 50px; border-radius: 50%; background-color: #E8F0FE; color: #1A73E8; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+    .service-card h4 { font-size: 15px; font-weight: 700; color: #222; margin-bottom: 4px; }
+    .service-card p { font-size: 11px; color: #888; margin-bottom: 15px; }
+    .card-action-btn { width: 100%; padding: 8px 0; border: none; border-radius: 20px; font-size: 12px; font-weight: 700; cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+    .btn-blue { background-color: #1A73E8; color: white; }
+    .btn-lightblue { background-color: #E8F0FE; color: #1A73E8; }
+    .card-action-btn.clicked { background-color: #1A73E8 !important; color: white !important; }
+    .menu-list-item { background-color: white; border-radius: 12px; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.02); cursor: pointer; transition: background 0.15s; }
+    .menu-list-item:hover { background-color: #f0f4ff; }
+    .menu-list-item span { font-size: 14px; font-weight: 700; color: #333; }
+    .menu-list-item .arrow { color: #999; }
+
+    .bottom-tab-bar { position: absolute; bottom: 0; left: 0; width: 100%; height: 60px; background-color: white; border-top: 1px solid #eee; display: flex; justify-content: space-around; align-items: center; z-index: 10; }
+    .tab-item { display: flex; flex-direction: column; align-items: center; color: #999; cursor: pointer; font-size: 10px; padding: 5px; transition: color 0.2s; }
+    .tab-item.active { color: #1A73E8; }
+    .tab-item .material-icons { font-size: 22px; margin-bottom: 2px; }
+
+    #loadingPage { background-color: #F4F7FA; justify-content: center; align-items: center; gap: 30px; }
+    .pill-loader { width: 44px; height: 88px; display: flex; flex-direction: column; animation: pillSpin 1.5s cubic-bezier(0.68,-0.55,0.27,1.55) infinite; box-shadow: 0 8px 16px rgba(26,115,232,0.2); border-radius: 22px; overflow: hidden; }
+    .pill-loader-top { flex: 1; background: #1A73E8; }
+    .pill-loader-bottom { flex: 1; background: #fff; }
+    @keyframes pillSpin { 0%{transform:translateY(0) rotate(0deg);} 50%{transform:translateY(-20px) rotate(180deg);} 100%{transform:translateY(0) rotate(360deg);} }
+    .loading-text-group { text-align: center; }
+    .loading-text { color: #222; font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .loading-subtext { color: #777; font-size: 13px; }
+    .loading-dots span { display: inline-block; width: 5px; height: 5px; margin: 0 2px; background: #1A73E8; border-radius: 50%; animation: bounce 1s infinite; }
+    .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce { 0%,80%,100%{transform:scale(0.6);opacity:0.4;} 40%{transform:scale(1.0);opacity:1;} }
+
+    .top-action-bar { height: 55px; background: #fff; display: flex; align-items: center; padding: 0 15px; border-bottom: 1px solid #eee; flex-shrink: 0; }
+    .top-action-bar .home-icon-btn { color: #1A73E8; cursor: pointer; font-size: 24px; }
+
+    #symptomPage .s-container { width: 100%; background: white; padding: 15px; flex: 1; overflow-y: auto; padding-bottom: 30px; }
+    #symptomPage .guide { background: #f3f6ff; padding: 10px; border-radius: 10px; font-size: 13px; margin-bottom: 10px; }
+    #symptomPage .progress-text { text-align: center; font-size: 12px; margin-bottom: 5px; }
+    #symptomPage .progress-bar { height: 8px; background: #ddd; border-radius: 10px; overflow: hidden; margin-bottom: 10px; }
+    #symptomPage .progress-fill { height: 100%; width: 0%; background: #a9cfff; transition: 0.3s; }
+    #symptomPage .s-question { background: #fafafa; padding: 10px; border-radius: 10px; margin-bottom: 10px; border: 1px solid #ddd; font-size: 14px; }
+    #symptomPage .s-question.unanswered { border: 1.5px solid #ff4d4f; background: #fff5f5; }
+    #symptomPage .s-options { display: flex; margin-top: 6px; }
+    #symptomPage .s-options button { flex: 1; margin: 2px; padding: 6px; border-radius: 8px; border: 1px solid #ccc; background: white; cursor: pointer; }
+    #symptomPage .s-options button.active { background: #5b7cff; color: white; border: none; }
+    #symptomPage .s-nav { display: flex; margin-top: 10px; }
+    #symptomPage .s-nav button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid #cfd6e6; background: #dbeaff; color: #1e2a5a; font-size: 18px; cursor: pointer; }
+    #symptomPage .s-submit-btn { width: 100%; padding: 12px; background: #5b7cff; color: white; border: none; border-radius: 12px; margin-top: 10px; cursor: pointer; }
+    #symptomPage .s-reset-btn { width: 100%; padding: 10px; background: #ccc; border: none; border-radius: 10px; margin-top: 8px; cursor: pointer; }
+    #symptomPage .s-result { margin-top: 15px; padding: 12px; background: #eef3ff; border-radius: 10px; font-size: 14px; }
+    #symptomPage .s-result.warning { background: #fff3e0; color: #e65100; border: 1.5px solid #ffb74d; font-weight: 700; text-align: center; }
+    #symptomPage .s-detail-btn { margin-top: 10px; background: #ddd; border: none; padding: 6px; border-radius: 8px; width: 100%; cursor: pointer; }
+    #symptomPage .s-detail-box { margin-top: 10px; background: #fafafa; padding: 10px; border-radius: 10px; display: none; font-size: 12px; }
+    #symptomPage .s-notice { font-size: 12px; text-align: center; margin-top: 10px; }
+
+    .ph-header { padding: 10px 15px 5px; display: flex; justify-content: space-between; align-items: center; }
+    .ph-header h3 { font-size: 15px; color: #1A73E8; font-weight: 700; }
+    .refresh-btn { background: none; border: none; color: #666; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .refresh-btn:hover { color: #1A73E8; }
+    .tabs { display: flex; padding: 0 15px; margin-bottom: 10px; gap: 10px; }
+    .tab { flex: 1; padding: 10px; text-align: center; background: #f0f2f5; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 13px; color: #666; transition: all 0.2s; }
+    .tab.active { background: #1A73E8; color: white; }
+    .search-container { display: flex; padding: 0 15px; margin-bottom: 15px; }
+    .search-input { flex: 1; padding: 12px; border: 1.5px solid #ddd; border-radius: 8px 0 0 8px; font-size: 14px; outline: none; background: #f8f9fa; }
+    .search-input:focus { border-color: #1A73E8; }
+    .search-btn { width: 50px; background: #1A73E8; border: none; border-radius: 0 8px 8px 0; cursor: pointer; color: white; display: flex; align-items: center; justify-content: center; }
+    .content-area { flex: 1; padding: 0 15px 75px; overflow-y: auto; background: #F4F7FA; }
+    .empty-state { margin-top: 60px; text-align: center; color: #888; }
+    .empty-state .icon { font-size: 50px; color: #1A73E8; margin-bottom: 10px; }
+    .empty-state p { font-size: 14px; line-height: 1.5; }
+    .product-card { display: flex; width: 100%; background: #fff; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); overflow: hidden; }
+    .card-image { width: 90px; background: #fff; display: flex; align-items: center; justify-content: center; padding: 5px; }
+    .card-image img { width: 100%; height: 80px; object-fit: cover; border-radius: 6px; }
+    .card-info { flex: 1; padding: 12px; font-size: 12px; }
+    .card-info h4 { margin-bottom: 4px; font-size: 14px; color: #1A73E8; font-weight: 700; }
+    .card-info p { color: #666; line-height: 1.4; margin-bottom: 6px; }
+    .card-info .tag { display: inline-block; background: #E8F0FE; color: #1A73E8; padding: 2px 6px; font-size: 11px; border-radius: 4px; font-weight: 700; }
+    .add-btn { width: 45px; background: #E8F0FE; border: none; color: #1A73E8; cursor: pointer; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; transition: background 0.2s; }
+    .add-btn:hover { background: #1A73E8; color: white; }
+    .ph-footer { position: absolute; bottom: 0; left: 0; width: 100%; padding: 12px 15px; border-top: 1px solid #eee; display: flex; gap: 10px; justify-content: center; background: #fff; z-index: 10; }
+    .ph-footer button { padding: 12px; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; }
+    .cart-view-btn { flex: 4; background: #E8F0FE; color: #1A73E8; }
+    .order-btn { flex: 6; background: #1A73E8; color: white; }
+
+    .modal { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); z-index: 100; justify-content: center; align-items: center; }
+    .modal-content { width: 85%; max-height: 70%; background: white; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+    .modal-header { font-size: 16px; font-weight: 700; margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 10px; display: flex; justify-content: space-between; color: #222; }
+    .modal-body { flex: 1; overflow-y: auto; margin-bottom: 15px; }
+    .cart-item { padding: 10px 0; border-bottom: 1px dashed #eee; font-size: 14px; color: #444; }
+    .close-modal-btn { padding: 12px; background: #f0f2f5; color: #333; border: none; border-radius: 8px; cursor: pointer; font-weight: 700; }
+
+    .map-top-bar { height: 55px; background: #1A73E8; display: flex; align-items: center; justify-content: space-between; padding: 0 15px; color: white; flex-shrink: 0; }
+    .map-top-bar .map-title { font-size: 16px; font-weight: 700; }
+    .map-top-bar .home-icon-btn { color: white; cursor: pointer; font-size: 24px; }
+    .map-container { flex: 1; position: relative; overflow: hidden; min-height: 0; }
+    #leafletMap { width: 100%; height: 100%; }
+    .pharmacy-list-panel { width: 100%; background: white; border-radius: 16px 16px 0 0; box-shadow: 0 -4px 20px rgba(0,0,0,0.15); flex-shrink: 0; overflow: hidden; transition: max-height 0.3s ease; max-height: 260px; }
+    .pharmacy-list-panel.collapsed { max-height: 36px; }
+    .panel-handle { width: 40px; height: 4px; background: #ddd; border-radius: 2px; margin: 10px auto 8px; cursor: pointer; }
+    .panel-header { padding: 0 15px 10px; display: flex; justify-content: space-between; align-items: center; }
+    .panel-header h4 { font-size: 14px; font-weight: 700; color: #333; }
+    .panel-header span { font-size: 12px; color: #1A73E8; background: #E8F0FE; padding: 3px 8px; border-radius: 10px; }
+    .pharmacy-list { overflow-y: auto; max-height: 195px; padding: 0 15px 15px; }
+    .pharmacy-item { display: flex; align-items: center; padding: 10px 0; border-bottom: 1px solid #f0f0f0; cursor: pointer; }
+    .pharmacy-item:last-child { border-bottom: none; }
+    .pharm-icon { width: 36px; height: 36px; background: #E8F0FE; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #1A73E8; margin-right: 10px; flex-shrink: 0; }
+    .pharm-info { flex: 1; }
+    .pharm-name { font-size: 13px; font-weight: 700; color: #222; margin-bottom: 2px; }
+    .pharm-addr { font-size: 11px; color: #888; line-height: 1.3; }
+    .pharm-hours { font-size: 10px; color: #1A73E8; margin-top: 2px; }
+    .pharm-open { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: #e6f4ea; color: #34a853; flex-shrink: 0; }
+    .pharm-phone-btn { width: 30px; height: 30px; background: #1A73E8; border: none; border-radius: 50%; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; margin-left: 8px; flex-shrink: 0; }
+
+    #recordPage .record-header { height: 60px; background: linear-gradient(135deg, #1A73E8, #0d47a1); display: flex; align-items: center; justify-content: space-between; padding: 0 15px; color: white; flex-shrink: 0; }
+    #recordPage .record-header h3 { font-size: 16px; font-weight: 700; }
+    #recordPage .record-content { flex: 1; overflow-y: auto; background: #F4F7FA; padding: 15px; padding-bottom: 75px; }
+    .record-empty { text-align: center; margin-top: 60px; color: #aaa; }
+    .record-empty .material-icons { font-size: 54px; color: #ccc; margin-bottom: 12px; display: block; }
+    .record-empty p { font-size: 14px; line-height: 1.6; }
+    .record-card { background: white; border-radius: 14px; margin-bottom: 14px; box-shadow: 0 3px 10px rgba(0,0,0,0.06); overflow: hidden; }
+    .record-card-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 15px 10px; border-bottom: 1px solid #f0f0f0; }
+    .record-date { font-size: 11px; color: #999; }
+    .record-tag { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; background: #E8F0FE; color: #1A73E8; }
+    .record-body { padding: 12px 15px; }
+    .record-diagnosis { font-size: 15px; font-weight: 700; color: #222; margin-bottom: 6px; }
+    .record-scores { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .score-chip { font-size: 11px; padding: 3px 8px; border-radius: 8px; background: #f0f2f5; color: #555; }
+    .score-chip.top { background: #E8F0FE; color: #1A73E8; font-weight: 700; }
+    .record-accuracy { font-size: 11px; color: #999; }
+    .record-delete-btn { width: 100%; padding: 9px; background: #fff5f5; color: #e53935; border: none; border-top: 1px solid #f0f0f0; font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s; }
+    .record-delete-btn:hover { background: #ffebee; }
+    .record-summary-bar { background: white; border-radius: 12px; padding: 14px 16px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); display: flex; justify-content: space-around; align-items: center; }
+    .summary-stat { text-align: center; }
+    .summary-stat .num { font-size: 22px; font-weight: 700; color: #1A73E8; }
+    .summary-stat .lbl { font-size: 10px; color: #999; margin-top: 2px; }
+    .summary-divider { width: 1px; height: 30px; background: #eee; }
+
+    #profilePage .profile-header { height: 60px; background: linear-gradient(135deg, #1A73E8, #0d47a1); display: flex; align-items: center; justify-content: space-between; padding: 0 15px; color: white; flex-shrink: 0; }
+    #profilePage .profile-header h3 { font-size: 16px; font-weight: 700; }
+    #profilePage .profile-content { flex: 1; overflow-y: auto; background: #F4F7FA; padding: 0 0 75px; }
+    .profile-hero { background: linear-gradient(135deg, #1A73E8, #0d47a1); padding: 20px 20px 30px; display: flex; flex-direction: column; align-items: center; color: white; }
+    .profile-avatar { width: 72px; height: 72px; border-radius: 50%; background: rgba(255,255,255,0.25); display: flex; align-items: center; justify-content: center; margin-bottom: 10px; border: 3px solid rgba(255,255,255,0.5); }
+    .profile-avatar .material-icons { font-size: 40px; }
+    .profile-name { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+    .profile-id-badge { background: rgba(255,255,255,0.2); border-radius: 20px; padding: 3px 12px; font-size: 12px; }
+    .profile-section { padding: 15px 15px 0; }
+    .profile-section-title { font-size: 11px; font-weight: 700; color: #999; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; padding-left: 4px; }
+    .profile-info-card { background: white; border-radius: 14px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 15px; }
+    .profile-info-row { display: flex; align-items: center; padding: 13px 15px; border-bottom: 1px solid #f5f5f5; }
+    .profile-info-row:last-child { border-bottom: none; }
+    .profile-info-icon { width: 32px; height: 32px; border-radius: 8px; background: #E8F0FE; color: #1A73E8; display: flex; align-items: center; justify-content: center; margin-right: 12px; flex-shrink: 0; }
+    .profile-info-icon .material-icons { font-size: 17px; }
+    .profile-info-label { font-size: 11px; color: #999; margin-bottom: 2px; }
+    .profile-info-value { font-size: 14px; font-weight: 600; color: #222; }
+    .profile-info-value.masked { letter-spacing: 3px; color: #aaa; }
+    .profile-action-btn { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: white; border-radius: 12px; margin-bottom: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); cursor: pointer; transition: background 0.15s; }
+    .profile-action-btn:hover { background: #f0f4ff; }
+    .profile-action-left { display: flex; align-items: center; gap: 12px; }
+    .profile-action-left .material-icons { font-size: 20px; color: #1A73E8; }
+    .profile-action-label { font-size: 14px; font-weight: 600; color: #333; }
+    .profile-action-btn .material-icons.arrow { font-size: 18px; color: #ccc; }
+    .logout-btn { width: calc(100% - 30px); margin: 5px 15px 15px; padding: 13px; background: #fff0f0; color: #e53935; border: none; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; transition: background 0.15s; }
+    .logout-btn:hover { background: #ffebee; }
+    .profile-stats-row { display: flex; gap: 10px; margin-bottom: 15px; }
+    .profile-stat-card { flex: 1; background: white; border-radius: 12px; padding: 14px 10px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+    .profile-stat-card .stat-num { font-size: 22px; font-weight: 700; color: #1A73E8; }
+    .profile-stat-card .stat-lbl { font-size: 10px; color: #999; margin-top: 3px; }
+
+    #alarmModal .modal-content { max-height: 82%; overflow: hidden; display: flex; flex-direction: column; }
+    .alarm-list { flex: 1; overflow-y: auto; margin-bottom: 10px; }
+    .alarm-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
+    .alarm-item:last-child { border-bottom: none; }
+    .alarm-item-left { display: flex; align-items: center; gap: 10px; }
+    .alarm-dot { width: 10px; height: 10px; border-radius: 50%; background: #1A73E8; flex-shrink: 0; }
+    .alarm-dot.off { background: #ccc; }
+    .alarm-name { font-size: 13px; font-weight: 700; color: #222; }
+    .alarm-time { font-size: 11px; color: #888; margin-top: 2px; }
+    .alarm-days-tag { font-size: 10px; color: #1A73E8; background: #E8F0FE; border-radius: 6px; padding: 2px 6px; margin-top: 3px; display: inline-block; }
+    .alarm-toggle { position: relative; width: 42px; height: 24px; flex-shrink: 0; }
+    .alarm-toggle input { opacity: 0; width: 0; height: 0; }
+    .alarm-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; border-radius: 12px; transition: 0.3s; }
+    .alarm-slider::before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; border-radius: 50%; transition: 0.3s; }
+    .alarm-toggle input:checked + .alarm-slider { background-color: #1A73E8; }
+    .alarm-toggle input:checked + .alarm-slider::before { transform: translateX(18px); }
+    .alarm-delete-btn { background: none; border: none; color: #ccc; cursor: pointer; padding: 4px; margin-left: 6px; display: flex; align-items: center; }
+    .alarm-delete-btn:hover { color: #e53935; }
+    .alarm-notification-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 16px; height: 16px; background: #FF4D6D; border-radius: 50%;
+      font-size: 9px; font-weight: 700; color: white;
+      position: absolute; top: 2px; right: 2px;
+    }
+    .tab-item { position: relative; }
+    .alarm-ring-toast {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      background: #1A73E8; color: white; border-radius: 12px;
+      padding: 10px 16px; font-size: 12px; font-weight: 700;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.2); z-index: 200;
+      display: flex; align-items: center; gap: 8px; white-space: nowrap;
+      animation: toastIn 0.3s ease;
+    }
+    @keyframes toastIn { from{opacity:0;transform:translateX(-50%) translateY(-8px);} to{opacity:1;transform:translateX(-50%) translateY(0);} }
+    .alarm-section-add-toggle {
+      width: 100%; padding: 9px; background: #E8F0FE; color: #1A73E8;
+      border: none; border-radius: 8px; font-size: 13px; font-weight: 700;
+      cursor: pointer; margin-bottom: 10px; display: flex; align-items: center;
+      justify-content: center; gap: 5px;
+    }
+    .alarm-section-add-toggle:hover { background: #d0e2fc; }
+    .alarm-add-form { background: #f8f9fa; border-radius: 12px; padding: 14px; margin-top: 6px; }
+    .alarm-add-form h4 { font-size: 13px; font-weight: 700; color: #333; margin-bottom: 12px; }
+    .alarm-field { margin-bottom: 10px; }
+    .alarm-field label { font-size: 11px; font-weight: 600; color: #666; display: block; margin-bottom: 5px; }
+    .alarm-field input[type="text"],
+    .alarm-field input[type="time"] { width: 100%; height: 38px; border: 1.5px solid #ddd; border-radius: 8px; padding: 0 10px; font-size: 13px; outline: none; background: white; }
+    .alarm-field input:focus { border-color: #1A73E8; }
+    .alarm-days-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+    .day-btn { width: 34px; height: 28px; border: 1.5px solid #ddd; border-radius: 6px; background: white; font-size: 11px; font-weight: 700; color: #666; cursor: pointer; transition: all 0.15s; }
+    .day-btn.selected { background: #1A73E8; color: white; border-color: #1A73E8; }
+    .alarm-add-btn { width: 100%; padding: 10px; background: #1A73E8; color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; margin-top: 4px; }
+    .alarm-add-btn:hover { background: #155cb4; }
+    .alarm-empty { text-align: center; padding: 24px 0 10px; color: #bbb; font-size: 13px; }
+    .alarm-empty .material-icons { display: block; font-size: 36px; color: #ddd; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+<div class="phone-wrapper">
+
+  <div id="commonLogo" class="logo-area">
+    <div class="logo-pill-wrap">
+      <div class="pill-box"><div class="pill-top"></div><div class="pill-bottom"></div></div>
+      <span class="logo-text">MediMatch</span>
+    </div>
+    <span class="logo-sub">스마트 건강 케어 서비스</span>
+  </div>
+
+  <!-- 로그인 -->
+  <div id="loginPage" class="page active">
+    <div class="form-area">
+      <h2 class="auth-title">로그인</h2>
+      <p class="auth-subtitle">아이디와 비밀번호를 입력해주세요.</p>
+      <div class="field-wrap">
+        <label class="field-label" for="loginId">아이디</label>
+        <input type="text" id="loginId" class="field-input" placeholder="아이디를 입력하세요" autocomplete="off">
+        <span class="field-error" id="errLoginId">아이디를 입력해주세요.</span>
+      </div>
+      <div class="field-wrap">
+        <label class="field-label" for="loginPw">비밀번호</label>
+        <input type="password" id="loginPw" class="field-input" placeholder="비밀번호를 입력하세요">
+        <span class="field-error" id="errLoginPw">비밀번호를 입력해주세요.</span>
+        <span class="field-error" id="errLoginFail">아이디 또는 비밀번호가 올바르지 않습니다.</span>
+      </div>
+      <button id="loginBtn" class="btn-primary" style="margin-top:10px;">로그인</button>
+      <div class="divider-text">또는</div>
+      <button id="goSignupBtn" class="btn-secondary">회원가입</button>
+      <p class="auth-footer" style="margin-top:16px;font-size:11px;color:#bbb;">본 서비스는 참고용이며, 정확한 진단은 의사·약사와 상담하세요.</p>
+    </div>
+  </div>
+
+  <!-- 회원가입 1단계 -->
+  <div id="signupPage" class="page">
+    <div class="form-area">
+      <h2 class="auth-title">회원가입</h2>
+      <p class="auth-subtitle">기본 정보를 입력해주세요. (1/2)</p>
+      <div class="step-bar"><div class="step-seg active"></div><div class="step-seg"></div></div>
+      <div class="field-wrap">
+        <label class="field-label" for="phone">휴대폰 번호</label>
+        <input type="tel" id="phone" class="field-input" placeholder="010-1234-5678" autocomplete="off" maxlength="13">
+        <span class="field-error" id="errPhone">올바른 번호 형식(010-XXXX-XXXX)으로 입력해주세요.</span>
+      </div>
+      <div class="field-wrap">
+        <label class="field-label" for="signupEmail">이메일</label>
+        <input type="email" id="signupEmail" class="field-input" placeholder="example@email.com" autocomplete="off">
+        <span class="field-error" id="errEmail">올바른 이메일 형식으로 입력해주세요.</span>
+      </div>
+      <div class="field-wrap">
+        <label class="field-label" for="zonecode">우편번호</label>
+        <input type="text" id="zonecode" class="field-input" placeholder="12345 (숫자 5자리)" autocomplete="off" maxlength="5">
+        <span class="field-error" id="errZone">우편번호는 숫자 5자리로 입력해주세요.</span>
+      </div>
+      <div class="field-wrap">
+        <label class="field-label" for="address">기본 주소</label>
+        <input type="text" id="address" class="field-input" placeholder="예) 서울시 강남구 테헤란로" autocomplete="off">
+        <span class="field-error" id="errAddr">한글이 포함된 올바른 주소를 입력해주세요.</span>
+      </div>
+      <div class="field-wrap">
+        <label class="field-label" for="addressDetail">상세 주소</label>
+        <input type="text" id="addressDetail" class="field-input" placeholder="예) 101동 202호" autocomplete="off">
+        <span class="field-error" id="errDetail">상세 주소를 입력해주세요. (2자 이상)</span>
+      </div>
+      <button id="signupSubmitBtn" class="btn-primary">다음 단계 →</button>
+      <button id="goLoginBtn" class="btn-secondary">← 로그인으로 돌아가기</button>
+    </div>
+  </div>
+
+  <!-- 회원가입 2단계 -->
+  <div id="idSetupPage" class="page">
+    <div class="form-area">
+      <h2 class="auth-title">회원가입</h2>
+      <p class="auth-subtitle">아이디와 비밀번호를 설정해주세요. (2/2)</p>
+      <div class="step-bar"><div class="step-seg done"></div><div class="step-seg active"></div></div>
+      <div class="step-badge"><span class="material-icons">lock</span>로그인에 사용할 계정 정보를 입력해주세요.</div>
+      <div class="field-wrap">
+        <label class="field-label" for="newId">아이디</label>
+        <input type="text" id="newId" class="field-input" placeholder="영문+숫자 4~16자" autocomplete="off" maxlength="16">
+        <span class="field-error" id="errNewId">영문 또는 숫자 조합 4~16자리로 입력해주세요.</span>
+      </div>
+      <div class="field-wrap">
+        <label class="field-label" for="newPw">비밀번호</label>
+        <input type="password" id="newPw" class="field-input" placeholder="영문+숫자 포함 8자 이상">
+        <span class="field-error" id="errNewPw">영문과 숫자를 포함하여 8자 이상 입력해주세요.</span>
+      </div>
+      <div class="field-wrap">
+        <label class="field-label" for="newPwConfirm">비밀번호 확인</label>
+        <input type="password" id="newPwConfirm" class="field-input" placeholder="비밀번호를 다시 입력하세요">
+        <span class="field-error" id="errNewPwConfirm">비밀번호가 일치하지 않습니다.</span>
+      </div>
+      <button id="idSetupSubmitBtn" class="btn-primary">가입 완료</button>
+      <button id="backToSignupBtn" class="btn-secondary">← 이전으로 돌아가기</button>
+    </div>
+  </div>
+
+  <!-- 홈 -->
+  <div id="homePage" class="page">
+    <div class="home-header">
+      <span class="material-icons">account_circle</span>
+      <div class="header-pill"></div>
+      <span class="material-icons">notifications</span>
+    </div>
+    <div class="home-content">
+      <div class="welcome-section">
+        <h3 id="homeWelcomeMsg">안녕하세요, 사용자님!<br>오늘도 건강하세요.</h3>
+      </div>
+      <div class="main-banner">
+        <div class="banner-text">스마트한 건강 라이프<br>AI 진단과 약국 매칭을 한 번에</div>
+        <span class="material-icons banner-icon">health_and_safety</span>
+      </div>
+      <div class="service-grid">
+        <div class="service-card">
+          <div class="card-icon-box"><span class="material-icons">assignment</span></div>
+          <h4>진단하러가기</h4>
+          <p>AI 간이 진단</p>
+          <button class="card-action-btn btn-lightblue" id="symptomCardBtn" onclick="handleCardClick(this, goSymptom)">바로 시작</button>
+        </div>
+        <div class="service-card">
+          <div class="card-icon-box"><span class="material-icons">local_pharmacy</span></div>
+          <h4>약 찾기</h4>
+          <p>내 주변 약국</p>
+          <button class="card-action-btn btn-lightblue" id="pharmacyCardBtn" onclick="handleCardClick(this, goPharmacy)">약 찾기</button>
+        </div>
+      </div>
+      <div class="menu-list-item" onclick="switchTabFromBottom('record')">
+        <span>내 건강 요약</span>
+        <span class="material-icons arrow">chevron_right</span>
+      </div>
+      <div class="menu-list-item" onclick="openAlarmModal()">
+        <span>💊 복약 알림 설정</span>
+        <span class="material-icons arrow">chevron_right</span>
+      </div>
+    </div>
+    <div class="bottom-tab-bar">
+      <div class="tab-item active" id="tabHome" onclick="switchTabFromBottom('home')">
+        <span class="material-icons">home</span><span>홈</span>
+      </div>
+      <div class="tab-item" id="tabRecord" onclick="switchTabFromBottom('record')">
+        <span class="material-icons">description</span><span>건강기록</span>
+      </div>
+      <div class="tab-item" id="tabMap" onclick="switchTabFromBottom('map')">
+        <span class="material-icons">location_on</span><span>의료지도</span>
+      </div>
+      <div class="tab-item" id="tabProfile" onclick="switchTabFromBottom('profile')">
+        <span class="material-icons">person</span><span>프로필</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 로딩 -->
+  <div id="loadingPage" class="page">
+    <div class="pill-loader"><div class="pill-loader-top"></div><div class="pill-loader-bottom"></div></div>
+    <div class="loading-text-group">
+      <div class="loading-text">화면을 이동하고 있어요</div>
+      <div class="loading-subtext">잠시만 기다려주세요<span class="loading-dots"><span></span><span></span><span></span></span></div>
+    </div>
+  </div>
+
+  <!-- 증상 진단 -->
+  <div id="symptomPage" class="page">
+    <div class="top-action-bar">
+      <span class="material-icons home-icon-btn" onclick="goBackToHome()">home</span>
+    </div>
+    <div class="s-container">
+      <div class="guide"><b>✔️ 응답 기준</b><br>1 전혀 그렇지 않다 &nbsp; 2 그렇지 않다 &nbsp; 3 보통이다<br>4 약간 그렇다 &nbsp; 5 매우 그렇다</div>
+      <div class="progress-text" id="sPageText"></div>
+      <div class="progress-bar"><div class="progress-fill" id="sProgressFill"></div></div>
+      <div id="sQuestions"></div>
+      <div class="s-nav" id="sNav"></div>
+      <div id="sLastPageUI" style="display:none;">
+        <div class="s-notice">모든 질문에 정확히 응답했나요?</div>
+        <button class="s-submit-btn" onclick="sCalculate()">결과 보기</button>
+        <div class="s-result" id="sResult"></div>
+        <button class="s-detail-btn" onclick="sToggleDetail()" id="sDetailBtn" style="display:none;">분석 과정 보기</button>
+        <div class="s-detail-box" id="sDetail"></div>
+        <button class="s-reset-btn" onclick="sResetAll()">새로고침</button>
+      </div>
+      <p style="text-align:center;margin-top:14px;font-size:11px;color:#bbb;">본 서비스는 참고용이며, 정확한 진단은 의사·약사와 상담하세요.</p>
+    </div>
+  </div>
+
+  <!-- 약 찾기 -->
+  <div id="pharmacyPage" class="page">
+    <div class="top-action-bar">
+      <span class="material-icons home-icon-btn" onclick="goBackToHome()">home</span>
+    </div>
+    <div class="ph-header">
+      <h3>스마트 약 매칭</h3>
+      <button class="refresh-btn" onclick="resetAppSilently()" title="새로고침"><span class="material-icons">refresh</span></button>
+    </div>
+    <div class="tabs">
+      <div class="tab active" id="tab-product" onclick="setTab('product')">제품명 검색</div>
+      <div class="tab" id="tab-disease" onclick="setTab('disease')">병명 검색</div>
+    </div>
+    <div class="search-container">
+      <input type="text" id="searchInput" class="search-input" placeholder="제품명을 입력하세요.">
+      <button class="search-btn" onclick="performSearch()"><span class="material-icons">search</span></button>
+    </div>
+    <div class="content-area" id="contentArea">
+      <div class="empty-state">
+        <span class="material-icons icon">local_hospital</span>
+        <p>검색어를 입력해주세요.<br><small style="color:#aaa;">자가진단 후 결과 병명을 검색해보세요.</small></p>
+      </div>
+    </div>
+    <div class="ph-footer">
+      <button class="cart-view-btn" onclick="openCart()"><span class="material-icons" style="font-size:18px;">shopping_cart</span> 장바구니</button>
+      <button class="order-btn" onclick="alert('주문이 완료되었습니다!')">주 문 하 기</button>
+    </div>
+    <div class="modal" id="cartModal">
+      <div class="modal-content">
+        <div class="modal-header"><span>🛒 담은 약 목록</span><span id="cartCount" style="color:#1A73E8;">(0개)</span></div>
+        <div class="modal-body" id="cartList"></div>
+        <button class="close-modal-btn" onclick="closeCart()">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 의료지도 -->
+  <div id="mapPage" class="page">
+    <div class="map-top-bar">
+      <span class="material-icons home-icon-btn" onclick="goBackToHome()">home</span>
+      <span class="map-title">📍 주변 약국 지도</span>
+      <span style="width:24px;"></span>
+    </div>
+    <div class="map-container"><div id="leafletMap"></div></div>
+    <div class="pharmacy-list-panel" id="pharmacyPanel">
+      <div class="panel-handle" onclick="togglePanel()"></div>
+      <div class="panel-header"><h4>🏥 구미제일고 주변 약국</h4><span>총 7곳</span></div>
+      <div class="pharmacy-list">
+        <div class="pharmacy-item">
+          <div class="pharm-icon"><span class="material-icons" style="font-size:18px;">local_pharmacy</span></div>
+          <div class="pharm-info"><div class="pharm-name">한빛약국</div><div class="pharm-addr">지산동 176-16</div><div class="pharm-hours">월-금 09:00~19:00 / 토 ~13:00</div></div>
+          <span class="pharm-open">영업중</span>
+          <button class="pharm-phone-btn" onclick="alert('전화: 054-457-5116')"><span class="material-icons" style="font-size:14px;">phone</span></button>
+        </div>
+        <div class="pharmacy-item">
+          <div class="pharm-icon"><span class="material-icons" style="font-size:18px;">local_pharmacy</span></div>
+          <div class="pharm-info"><div class="pharm-name">터미널약국</div><div class="pharm-addr">구미시 (터미널 인근)</div><div class="pharm-hours">월-토 08:30~21:00 / 일 09:00~12:00</div></div>
+          <span class="pharm-open">영업중</span>
+          <button class="pharm-phone-btn" onclick="alert('전화: 054-453-8553')"><span class="material-icons" style="font-size:14px;">phone</span></button>
+        </div>
+        <div class="pharmacy-item">
+          <div class="pharm-icon"><span class="material-icons" style="font-size:18px;">local_pharmacy</span></div>
+          <div class="pharm-info"><div class="pharm-name">희망약국</div><div class="pharm-addr">원평동 1037-44</div><div class="pharm-hours">월-금 09:00~19:10 / 토 ~15:10</div></div>
+          <span class="pharm-open">영업중</span>
+          <button class="pharm-phone-btn" onclick="alert('전화: 054-452-9352')"><span class="material-icons" style="font-size:14px;">phone</span></button>
+        </div>
+        <div class="pharmacy-item">
+          <div class="pharm-icon"><span class="material-icons" style="font-size:18px;">local_pharmacy</span></div>
+          <div class="pharm-info"><div class="pharm-name">신평약국</div><div class="pharm-addr">신평동 150-31</div><div class="pharm-hours">월-토 09:00~21:00</div></div>
+          <span class="pharm-open">영업중</span>
+          <button class="pharm-phone-btn" onclick="alert('전화: 054-463-2674')"><span class="material-icons" style="font-size:14px;">phone</span></button>
+        </div>
+        <div class="pharmacy-item">
+          <div class="pharm-icon"><span class="material-icons" style="font-size:18px;">local_pharmacy</span></div>
+          <div class="pharm-info"><div class="pharm-name">아시아약국</div><div class="pharm-addr">신평동 129-13</div><div class="pharm-hours">매일 09:00~22:00</div></div>
+          <span class="pharm-open">영업중</span>
+          <button class="pharm-phone-btn" onclick="alert('전화: 054-463-2458')"><span class="material-icons" style="font-size:14px;">phone</span></button>
+        </div>
+        <div class="pharmacy-item">
+          <div class="pharm-icon"><span class="material-icons" style="font-size:18px;">local_pharmacy</span></div>
+          <div class="pharm-info"><div class="pharm-name">일신약국</div><div class="pharm-addr">신평동 132-10</div><div class="pharm-hours">월-토 09:00~22:00</div></div>
+          <span class="pharm-open">영업중</span>
+          <button class="pharm-phone-btn" onclick="alert('전화: 054-463-1130')"><span class="material-icons" style="font-size:14px;">phone</span></button>
+        </div>
+        <div class="pharmacy-item">
+          <div class="pharm-icon"><span class="material-icons" style="font-size:18px;">local_pharmacy</span></div>
+          <div class="pharm-info"><div class="pharm-name">송정약국</div><div class="pharm-addr">백산로 145</div><div class="pharm-hours">월-금 09:00~21:00 / 토 ~19:00</div></div>
+          <span class="pharm-open" style="background:#fff3e0;color:#f57c00;">확인필요</span>
+          <button class="pharm-phone-btn" onclick="alert('전화: 054-452-8416')"><span class="material-icons" style="font-size:14px;">phone</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 건강 기록 -->
+  <div id="recordPage" class="page">
+    <div class="record-header">
+      <span class="material-icons home-icon-btn" onclick="goBackToHome()" style="cursor:pointer;">home</span>
+      <h3>건강 기록</h3>
+      <span style="width:24px;"></span>
+    </div>
+    <div class="record-content" id="recordContent"></div>
+    <div class="bottom-tab-bar">
+      <div class="tab-item" onclick="switchTabFromBottom('home')"><span class="material-icons">home</span><span>홈</span></div>
+      <div class="tab-item active"><span class="material-icons">description</span><span>건강기록</span></div>
+      <div class="tab-item" onclick="switchTabFromBottom('map')"><span class="material-icons">location_on</span><span>의료지도</span></div>
+      <div class="tab-item" onclick="switchTabFromBottom('profile')"><span class="material-icons">person</span><span>프로필</span></div>
+    </div>
+  </div>
+
+  <!-- 프로필 -->
+  <div id="profilePage" class="page">
+    <div class="profile-header">
+      <span class="material-icons home-icon-btn" onclick="goBackToHome()" style="cursor:pointer;">home</span>
+      <h3>내 프로필</h3>
+      <span style="width:24px;"></span>
+    </div>
+    <div class="profile-content" id="profileContent"></div>
+    <div class="bottom-tab-bar">
+      <div class="tab-item" onclick="switchTabFromBottom('home')"><span class="material-icons">home</span><span>홈</span></div>
+      <div class="tab-item" onclick="switchTabFromBottom('record')"><span class="material-icons">description</span><span>건강기록</span></div>
+      <div class="tab-item" onclick="switchTabFromBottom('map')"><span class="material-icons">location_on</span><span>의료지도</span></div>
+      <div class="tab-item active"><span class="material-icons">person</span><span>프로필</span></div>
+    </div>
+  </div>
+
+  <!-- 복약 알림 모달 -->
+  <div class="modal" id="alarmModal">
+    <div class="modal-content" style="width:88%; max-height:80%;">
+      <div class="modal-header">
+        <span>💊 복약 알림 설정</span>
+        <span id="alarmCount" style="color:#1A73E8; font-size:13px;">(0개)</span>
+      </div>
+      <div class="modal-body" style="overflow-y:auto; max-height:420px;">
+        <div class="alarm-list" id="alarmList"></div>
+        <button class="alarm-section-add-toggle" id="alarmAddToggleBtn" onclick="toggleAlarmAddForm()">
+          <span class="material-icons" style="font-size:16px;">add_circle</span> 새 알림 추가
+        </button>
+        <div class="alarm-add-form" id="alarmAddForm" style="display:none;">
+          <h4>새 복약 알림 추가</h4>
+          <div class="alarm-field">
+            <label>약 이름</label>
+            <input type="text" id="alarmMedName" placeholder="예) 타이레놀, 혈압약" maxlength="20">
+          </div>
+          <div class="alarm-field">
+            <label>복용 시간</label>
+            <input type="time" id="alarmTime" value="08:00">
+          </div>
+          <div class="alarm-field">
+            <label>반복 요일</label>
+            <div class="alarm-days-btns" id="alarmDaysBtns">
+              <button class="day-btn selected" data-day="0">일</button>
+              <button class="day-btn selected" data-day="1">월</button>
+              <button class="day-btn selected" data-day="2">화</button>
+              <button class="day-btn selected" data-day="3">수</button>
+              <button class="day-btn selected" data-day="4">목</button>
+              <button class="day-btn selected" data-day="5">금</button>
+              <button class="day-btn selected" data-day="6">토</button>
+            </div>
+          </div>
+          <button class="alarm-add-btn" onclick="addAlarm()">
+            <span class="material-icons" style="font-size:15px;vertical-align:middle;margin-right:4px;">alarm_add</span>알림 저장
+          </button>
+        </div>
+      </div>
+      <button class="close-modal-btn" onclick="closeAlarmModal()">닫기</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const commonLogo   = document.getElementById('commonLogo');
+const loginPage    = document.getElementById('loginPage');
+const signupPage   = document.getElementById('signupPage');
+const idSetupPage  = document.getElementById('idSetupPage');
+const homePage     = document.getElementById('homePage');
+const loadingPage  = document.getElementById('loadingPage');
+const symptomPage  = document.getElementById('symptomPage');
+const pharmacyPage = document.getElementById('pharmacyPage');
+const mapPage      = document.getElementById('mapPage');
+const recordPage   = document.getElementById('recordPage');
+const profilePage  = document.getElementById('profilePage');
+
+let registeredUsers = [];
+let currentUser     = null;
+let healthRecords   = [];
+let alarms          = [];
+let alarmTimers     = [];
+
+function showErr(inputId, errId) {
+  const inp = document.getElementById(inputId);
+  const err = document.getElementById(errId);
+  if (inp) inp.classList.add('error');
+  if (err) err.classList.add('visible');
+}
+function clearErr(inputId, errId) {
+  const inp = document.getElementById(inputId);
+  const err = document.getElementById(errId);
+  if (inp) inp.classList.remove('error');
+  if (err) err.classList.remove('visible');
+}
+function clearAllLoginErrs() {
+  clearErr('loginId','errLoginId'); clearErr('loginPw','errLoginPw');
+  document.getElementById('errLoginFail').classList.remove('visible');
+}
+
+document.getElementById('phone').addEventListener('input', function () {
+  let nums = this.value.replace(/\D/g,'');
+  if (nums.length > 11) nums = nums.slice(0,11);
+  let formatted = '';
+  if (nums.length <= 3) formatted = nums;
+  else if (nums.length <= 7) formatted = nums.slice(0,3)+'-'+nums.slice(3);
+  else { const mid = nums.length===11?7:6; formatted = nums.slice(0,3)+'-'+nums.slice(3,mid)+'-'+nums.slice(mid); }
+  this.value = formatted;
+});
+
+function isValidPhone(v) { return /^01[0-9]-\d{3,4}-\d{4}$/.test(v); }
+function isValidEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+function isValidZone(v)  { return /^\d{5}$/.test(v); }
+function isValidAddress(v){ return v.trim().length>=5 && /[가-힣]/.test(v); }
+function isValidDetail(v) { return v.trim().length>=2; }
+function isValidId(v)     { return /^[a-zA-Z0-9]{4,16}$/.test(v); }
+function isValidPw(v)     { return /^(?=.*[a-zA-Z])(?=.*\d).{8,}$/.test(v); }
+
+document.getElementById('loginBtn').addEventListener('click', doLogin);
+document.getElementById('loginPw').addEventListener('keypress', e => { if(e.key==='Enter') doLogin(); });
+
+function doLogin() {
+  clearAllLoginErrs();
+  const id = document.getElementById('loginId').value.trim();
+  const pw = document.getElementById('loginPw').value;
+  let ok = true;
+  if (!id) { showErr('loginId','errLoginId'); ok=false; }
+  if (!pw) { showErr('loginPw','errLoginPw'); ok=false; }
+  if (!ok) return;
+
+  // 관리자 계정
+  if (id === 'admin' && pw === '1234') {
+    currentUser = { id:'admin', pw:'1234', phone:'010-0000-0000', email:'admin@medimatch.kr', zonecode:'39217', address:'경북 구미시 지산동', addressDetail:'구미제일고등학교', alarms:[] };
+  } else {
+    const matched = registeredUsers.find(u => u.id === id && u.pw === pw);
+    if (!matched) {
+      document.getElementById('errLoginFail').textContent = '아이디 또는 비밀번호가 올바르지 않습니다.';
+      document.getElementById('errLoginFail').classList.add('visible');
+      showErr('loginId','errLoginId');
+      showErr('loginPw','errLoginPw');
+      return;
+    }
+    currentUser = matched;
+  }
+  alarms = currentUser.alarms || [];
+  healthRecords = [];
+
+  document.getElementById('homeWelcomeMsg').innerHTML =
+    `안녕하세요, <b>${currentUser.id}</b>님!<br>오늘도 건강하세요.`;
+  commonLogo.style.display = 'none';
+  loginPage.classList.remove('active');
+  homePage.classList.add('active');
+  startAlarmChecker();
+}
+
+document.getElementById('goSignupBtn').addEventListener('click', () => {
+  loginPage.classList.remove('active'); signupPage.classList.add('active');
+});
+document.getElementById('goLoginBtn').addEventListener('click', () => {
+  signupPage.classList.remove('active'); loginPage.classList.add('active');
+});
+document.getElementById('backToSignupBtn').addEventListener('click', () => {
+  idSetupPage.classList.remove('active'); signupPage.classList.add('active');
+});
+
+document.getElementById('signupSubmitBtn').addEventListener('click', () => {
+  const phone  = document.getElementById('phone').value.trim();
+  const email  = document.getElementById('signupEmail').value.trim();
+  const zone   = document.getElementById('zonecode').value.trim();
+  const addr   = document.getElementById('address').value.trim();
+  const detail = document.getElementById('addressDetail').value.trim();
+  ['phone','signupEmail','zonecode','address','addressDetail'].forEach(id=>{document.getElementById(id).classList.remove('error');});
+  ['errPhone','errEmail','errZone','errAddr','errDetail'].forEach(id=>{document.getElementById(id).classList.remove('visible');});
+  let valid = true;
+  if (!isValidPhone(phone))  { showErr('phone','errPhone');           valid=false; }
+  if (!isValidEmail(email))  { showErr('signupEmail','errEmail');     valid=false; }
+  if (!isValidZone(zone))    { showErr('zonecode','errZone');         valid=false; }
+  if (!isValidAddress(addr)) { showErr('address','errAddr');          valid=false; }
+  if (!isValidDetail(detail)){ showErr('addressDetail','errDetail');  valid=false; }
+  if (!valid) return;
+  window._signupStep1 = { phone, email, zone, addr, detail };
+  signupPage.classList.remove('active');
+  ['newId','newPw','newPwConfirm'].forEach(id=>{document.getElementById(id).value='';});
+  ['errNewId','errNewPw','errNewPwConfirm'].forEach(id=>{document.getElementById(id).classList.remove('visible');});
+  ['newId','newPw','newPwConfirm'].forEach(id=>{document.getElementById(id).classList.remove('error');});
+  idSetupPage.classList.add('active');
+});
+
+document.getElementById('idSetupSubmitBtn').addEventListener('click', () => {
+  const newId     = document.getElementById('newId').value.trim();
+  const newPw     = document.getElementById('newPw').value;
+  const newPwConf = document.getElementById('newPwConfirm').value;
+  ['newId','newPw','newPwConfirm'].forEach(id=>{document.getElementById(id).classList.remove('error');});
+  ['errNewId','errNewPw','errNewPwConfirm'].forEach(id=>{document.getElementById(id).classList.remove('visible');});
+  let valid = true;
+  if (!isValidId(newId))   { showErr('newId','errNewId');              valid=false; }
+  if (!isValidPw(newPw))   { showErr('newPw','errNewPw');              valid=false; }
+  if (newPw !== newPwConf) { showErr('newPwConfirm','errNewPwConfirm'); valid=false; }
+  if (!valid) return;
+  if (registeredUsers.some(u=>u.id===newId)) {
+    document.getElementById('errNewId').textContent='이미 사용 중인 아이디입니다.';
+    showErr('newId','errNewId'); return;
+  }
+  document.getElementById('errNewId').textContent='영문 또는 숫자 조합 4~16자리로 입력해주세요.';
+  const s1 = window._signupStep1 || {};
+  registeredUsers.push({
+    id:newId, pw:newPw,
+    phone:s1.phone||'', email:s1.email||'',
+    zonecode:s1.zone||'', address:s1.addr||'', addressDetail:s1.detail||'',
+    alarms:[]
+  });
+  alert(`회원가입이 완료되었습니다!\n아이디: ${newId}\n로그인 화면으로 이동합니다.`);
+  idSetupPage.classList.remove('active');
+  document.getElementById('loginId').value = newId;
+  document.getElementById('loginPw').value = '';
+  loginPage.classList.add('active');
+});
+
+function handleCardClick(btn, navigateFn) {
+  if (btn.classList.contains('clicked')) return;
+  btn.classList.add('clicked');
+  setTimeout(()=>{ btn.classList.remove('clicked'); navigateFn(); }, 250);
+}
+
+const ALL_PAGES = [homePage, symptomPage, pharmacyPage, mapPage, recordPage, profilePage];
+
+function hideAll() { ALL_PAGES.forEach(p=>p.classList.remove('active')); }
+
+function goWithLoading(callback, delay=2000) {
+  hideAll();
+  loadingPage.classList.add('active');
+  setTimeout(()=>{ loadingPage.classList.remove('active'); callback(); }, delay);
+}
+
+function goSymptom() { goWithLoading(()=>{ symptomPage.classList.add('active'); sResetAll(); }); }
+function goPharmacy() { goWithLoading(()=>{ pharmacyPage.classList.add('active'); resetAppSilently(); }); }
+function goMap() {
+  goWithLoading(()=>{
+    mapPage.classList.add('active');
+    setTimeout(()=>{ initLeafletMap(); if(leafletMap) leafletMap.invalidateSize(); }, 100);
+  }, 1500);
+}
+function goRecord() { goWithLoading(()=>{ recordPage.classList.add('active'); renderRecordPage(); }, 800); }
+function goProfile() { goWithLoading(()=>{ profilePage.classList.add('active'); renderProfilePage(); }, 800); }
+
+function goBackToHome() { hideAll(); homePage.classList.add('active'); }
+
+function switchTabFromBottom(target) {
+  if      (target==='home')    goBackToHome();
+  else if (target==='record')  goRecord();
+  else if (target==='map')     goMap();
+  else if (target==='profile') goProfile();
+}
+
+function togglePanel() {
+  document.getElementById('pharmacyPanel').classList.toggle('collapsed');
+  if (leafletMap) leafletMap.invalidateSize();
+}
+
+const sQuestions = [
+  ["C","기침이 자주 나온다."],["C","목이 아프다."],["C","콧물이 나온다."],
+  ["C","재채기가 나온다."],["C","몸살이 있다."],["C","열이 난다."],["C","목소리가 쉰다."],
+  ["G","복통 설사가 있다."],["G","물설사가 나온다."],["G","메스꺼움이 있다."],
+  ["G","구토를 한다."],["G","먹으면 아프다."],["G","탈수가 있다."],["G","장소리가 난다."],
+  ["H","두통이 있다."],["H","눈 피로가 있다."],["H","어지럼이 있다."],
+  ["H","집중이 어렵다."],["H","빛에 민감하다."],["H","머리가 무겁다."],
+  ["F","피곤하다."],["F","개운하지 않다."],["F","졸림이 있다."],
+  ["F","힘이 없다."],["F","집중력이 떨어진다."],["F","일상이 힘들다."],
+  ["A","코막힘이 있다."],["A","눈이 가렵다."],["A","콧물이 나온다."],["A","피부에 이상이 있다."]
+];
+
+let sAnswers, sPage, sLocked, sCheckedResult;
+const sPerPage = 5;
+
+function getEuro(word) {
+  const last = word[word.length-1];
+  const code = last.charCodeAt(0);
+  if (code>=0xAC00&&code<=0xD7A3) return (code-0xAC00)%28!==0?'으로':'로';
+  return '로';
+}
+
+function sResetAll() {
+  sAnswers = new Array(sQuestions.length).fill(null);
+  sPage=0; sLocked=false; sCheckedResult=false;
+  const resultEl = document.getElementById("sResult");
+  resultEl.innerHTML=""; resultEl.className="s-result";
+  document.getElementById("sDetail").innerHTML="";
+  document.getElementById("sDetail").style.display="none";
+  document.getElementById("sDetailBtn").style.display="none";
+  sRender();
+}
+
+function sRender() {
+  const container = document.getElementById("sQuestions");
+  container.innerHTML="";
+  const start = sPage*sPerPage;
+  sQuestions.slice(start, start+sPerPage).forEach((q,i)=>{
+    const index=start+i;
+    const unansweredClass=(sCheckedResult&&sAnswers[index]===null)?"unanswered":"";
+    let btns="";
+    for(let j=1;j<=5;j++) btns+=`<button class="${sAnswers[index]==j?'active':''}" onclick="sSelect(${index},${j})">${j}</button>`;
+    container.innerHTML+=`<div class="s-question ${unansweredClass}"><div>${index+1}. ${q[1]}</div><div class="s-options">${btns}</div></div>`;
+  });
+  const totalPages=Math.ceil(sQuestions.length/sPerPage);
+  document.getElementById("sPageText").innerText=`${sPage+1}/${totalPages}페이지`;
+  const answered=sAnswers.filter(a=>a!==null).length;
+  document.getElementById("sProgressFill").style.width=(answered/sQuestions.length*100)+"%";
+  sRenderNav();
+  const isLast=(sPage+1)*sPerPage>=sQuestions.length;
+  document.getElementById("sLastPageUI").style.display=isLast?"block":"none";
+}
+
+function sRenderNav() {
+  const nav=document.getElementById("sNav");
+  if(sPage===0){nav.style.justifyContent="flex-end";nav.innerHTML=`<button onclick="sNextPage()">›</button>`;}
+  else if((sPage+1)*sPerPage>=sQuestions.length){nav.style.justifyContent="flex-start";nav.innerHTML=`<button onclick="sPrevPage()">‹</button>`;}
+  else{nav.style.justifyContent="space-between";nav.innerHTML=`<button onclick="sPrevPage()">‹</button><button onclick="sNextPage()">›</button>`;}
+}
+
+function sSelect(i,val){ if(sLocked)return; sAnswers[i]=val; sRender(); }
+function sNextPage(){ sPage++; sRender(); }
+function sPrevPage(){ sPage--; sRender(); }
+
+const sConditionInfo = {
+  C: {
+    summary: "기침, 인후통, 콧물, 발열 등 감기와 유사한 증상이 두드러집니다.",
+    actions: ["충분한 수분 섭취와 휴식을 취하세요.", "실내 온도와 습도를 적절히 유지하세요.", "증상이 3일 이상 지속되거나 고열이 동반되면 병원을 방문하세요."],
+    meds: ["타이레놀","판콜에이","화이투벤"]
+  },
+  G: {
+    summary: "복통, 설사, 메스꺼움 등 장염과 유사한 소화기 증상이 두드러집니다.",
+    actions: ["기름지거나 자극적인 음식을 피하고 소화가 쉬운 음식을 드세요.", "탈수 예방을 위해 물을 자주 나눠 마시세요.", "증상이 심하거나 혈변이 보이면 즉시 병원을 방문하세요."],
+    meds: ["훼스탈 플러스","까스활명수","겔포스 엠"]
+  },
+  H: {
+    summary: "두통, 눈의 피로, 집중력 저하 등 두통 관련 증상이 두드러집니다.",
+    actions: ["밝은 화면 사용을 줄이고 눈과 목의 긴장을 풀어주세요.", "어두운 곳에서 잠시 휴식을 취하세요.", "두통이 반복되거나 심해지면 병원을 방문하세요."],
+    meds: ["타이레놀","이지엔6 애니","게보린"]
+  },
+  F: {
+    summary: "피로감, 무기력함, 졸림 등 만성 피로와 유사한 증상이 두드러집니다.",
+    actions: ["규칙적인 수면 패턴을 유지하세요.", "가벼운 스트레칭이나 산책으로 혈액순환을 도와주세요.", "피로가 2주 이상 지속되면 병원에서 검진을 받아보세요."],
+    meds: ["우루사","아로나민 골드","삐콤씨"]
+  },
+  A: {
+    summary: "코막힘, 가려움, 콧물 등 알레르기와 유사한 증상이 두드러집니다.",
+    actions: ["알레르기 유발 요인(먼지, 꽃가루 등)을 피하세요.", "실내 환기를 자주 시키고 청결을 유지하세요.", "증상이 호전되지 않으면 알레르기 검사를 받아보세요."],
+    meds: ["지르텍","클라리틴","프렌즈 아이드롭"]
+  }
+};
+
+function sCalculate() {
+  sCheckedResult=true;
+  const resultEl=document.getElementById("sResult");
+  const detailBtn=document.getElementById("sDetailBtn");
+  if(!sAnswers.every(a=>a!==null)){
+    const first=sAnswers.findIndex(a=>a===null);
+    sPage=Math.floor(first/sPerPage);
+    resultEl.className="s-result warning"; resultEl.innerHTML="⚠️ 모든 질문에 응답해주세요.";
+    detailBtn.style.display="none"; sRender(); return;
+  }
+  sLocked=true;
+  resultEl.className="s-result"; resultEl.innerHTML="⏳ 분석 중..."; detailBtn.style.display="none";
+  setTimeout(()=>{
+    const score={C:0,G:0,H:0,F:0,A:0};
+    sQuestions.forEach((q,i)=>score[q[0]]+=sAnswers[i]);
+    const sorted=Object.entries(score).sort((a,b)=>b[1]-a[1]);
+    const first=sorted[0], second=sorted[1];
+    const names={C:"감기",G:"장염",H:"두통",F:"피로",A:"알레르기"};
+    const diff=Math.abs(first[1]-second[1]);
+    const accuracy=Math.min(95,60+diff*5);
+    const isCombo = diff<=3;
+    const diagnosisLabel = isCombo ? `${names[first[0]]} + ${names[second[0]]} 복합 증상` : `${names[first[0]]} 추정`;
+    let diagText = isCombo
+      ? `${names[first[0]]} + ${names[second[0]]} 복합 증상${getEuro('증상')} 추정됩니다.`
+      : `${names[first[0]]}${getEuro(names[first[0]])} 추정됩니다.`;
+
+    const primaryInfo = sConditionInfo[first[0]];
+    const secondaryInfo = isCombo ? sConditionInfo[second[0]] : null;
+    const summaryText = isCombo
+      ? `${primaryInfo.summary} 또한 ${secondaryInfo.summary}`
+      : primaryInfo.summary;
+    const actionsList = (isCombo
+      ? [...primaryInfo.actions, ...secondaryInfo.actions]
+      : primaryInfo.actions
+    ).slice(0,4);
+    const recommendedMeds = isCombo
+      ? [...new Set([...primaryInfo.meds, ...secondaryInfo.meds])].slice(0,4)
+      : primaryInfo.meds;
+
+    const disclaimer=`<div style="font-size:11px;color:#666;margin-top:12px;border-top:1px solid #e0e6f0;padding-top:8px;">⚠️ 본 앱에서 제공하는 정보는 참고용입니다. 정확한 진단과 처방을 위해서는 반드시 가까운 병원을 방문하여 의사 및 약사와 상담하시기 바랍니다.</div>`;
+
+    const actionsHtml = actionsList.map(a=>`<li style="margin-bottom:4px;">${a}</li>`).join('');
+    const medsHtml = recommendedMeds.map(m=>`<span style="display:inline-block;background:#E8F0FE;color:#1A73E8;font-size:12px;font-weight:700;padding:4px 10px;border-radius:14px;margin:3px 3px 0 0;">${m}</span>`).join('');
+
+    resultEl.className="s-result";
+    resultEl.innerHTML = `
+      <div style="font-size:15px;font-weight:700;color:#1A73E8;margin-bottom:6px;">📋 ${diagText}</div>
+      <div style="font-size:13px;color:#444;line-height:1.5;margin-bottom:10px;">${summaryText}</div>
+      <div style="font-size:13px;font-weight:700;color:#222;margin-bottom:4px;">✔️ 추천 행동</div>
+      <ul style="font-size:12px;color:#555;line-height:1.5;padding-left:18px;margin-bottom:10px;">${actionsHtml}</ul>
+      <div style="font-size:13px;font-weight:700;color:#222;margin-bottom:6px;">💊 추천 약</div>
+      <div style="margin-bottom:10px;">${medsHtml}</div>
+      <button class="btn-primary" style="margin-top:0;" onclick='goToPharmacyWithMeds(${JSON.stringify(recommendedMeds)})'>약 주문하러 가기 →</button>
+      ${disclaimer}
+    `;
+    detailBtn.style.display="block";
+    const recordEntry = {
+      recordId: Date.now(),
+      date: new Date().toLocaleString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}),
+      diagnosis: diagnosisLabel,
+      scores: score, accuracy,
+      sortedScores: sorted.map(([k,v])=>({key:k,name:names[k],score:v}))
+    };
+    healthRecords.unshift(recordEntry);
+    let process="<b>📊 분석 과정</b><br><br>";
+    for(const k in score) process+=`${names[k]} : ${score[k]}점<br>`;
+    process+=`<br><b>정확도 : 약 ${accuracy}%</b>`;
+    document.getElementById("sDetail").innerHTML=process;
+  }, 1500);
+}
+
+function goToPharmacyWithMeds(medNames) {
+  hideAll();
+  pharmacyPage.classList.add('active');
+  resetAppSilently();
+  setTab('product');
+  if (medNames && medNames.length) {
+    const contentArea = document.getElementById('contentArea');
+    const results = mockDatabase.filter(item => medNames.includes(item.name));
+    contentArea.innerHTML = results.map(item=>`
+      <div class="product-card">
+        <div class="card-image"><img src="${item.img}" alt="${item.name}"></div>
+        <div class="card-info"><h4>${item.name}</h4><p>${item.desc}</p><span class="tag">#${item.disease.split(',')[0]}</span></div>
+        <button class="add-btn" onclick="addToCart('${item.name}')">담기</button>
+      </div>
+    `).join('');
+  }
+}
+
+function sToggleDetail() {
+  const box=document.getElementById("sDetail");
+  box.style.display=box.style.display==="none"?"block":"none";
+}
+
+const mockDatabase = [
+  { name:"타이레놀",        disease:"두통, 감기, 생리통, 발열",          img:"https://via.placeholder.com/90x80?text=타이레놀", desc:"아세트아미노펜 성분의 대표적인 해열진통제입니다." },
+  { name:"이지엔6 애니",    disease:"두통, 치통, 생리통",                img:"https://via.placeholder.com/90x80?text=이지엔6", desc:"이부프로펜 성분의 속효성 액상형 진통제입니다." },
+  { name:"게보린",          disease:"두통, 치통, 신경통",                img:"https://via.placeholder.com/90x80?text=게보린", desc:"통증을 빠르게 가라앉히는 속효성 진통제입니다." },
+  { name:"탁센",            disease:"두통, 근육통, 치통",                img:"https://via.placeholder.com/90x80?text=탁센", desc:"나프록센 성분으로 소염진통 효과가 길게 지속됩니다." },
+  { name:"판콜에이",        disease:"감기, 기침, 콧물, 발열",            img:"https://via.placeholder.com/90x80?text=판콜에이", desc:"마시는 형태의 초기 종합감기약입니다." },
+  { name:"테라플루",        disease:"감기, 오한, 근육통",                img:"https://via.placeholder.com/90x80?text=테라플루", desc:"따뜻한 물에 타서 마시는 가루 형태의 감기약입니다." },
+  { name:"화이투벤",        disease:"감기, 코감기, 목감기",              img:"https://via.placeholder.com/90x80?text=화이투벤", desc:"종합 감기 증상 및 코, 목감기에 좋은 캡슐약입니다." },
+  { name:"용각산",          disease:"감기, 기침, 가래, 목 통증",         img:"https://via.placeholder.com/90x80?text=용각산", desc:"목 점막을 보호하고 가래를 삭여주는 생약입니다." },
+  { name:"훼스탈 플러스",   disease:"장염, 소화불량, 과식, 체함",        img:"https://via.placeholder.com/90x80?text=훼스탈", desc:"탄수화물과 지방 소화를 돕는 소화효소제입니다." },
+  { name:"까스활명수",      disease:"장염, 소화불량, 속더부룩함",        img:"https://via.placeholder.com/90x80?text=까스활명수", desc:"위장 운동을 촉진하는 마시는 소화제입니다." },
+  { name:"겔포스 엠",       disease:"장염, 속쓰림, 위산과다",            img:"https://via.placeholder.com/90x80?text=겔포스", desc:"위벽을 보호하고 위산을 중화시키는 겔형 약입니다." },
+  { name:"개비스콘",        disease:"장염, 속쓰림, 역류성 식도염",       img:"https://via.placeholder.com/90x80?text=개비스콘", desc:"위산 역류를 물리적으로 막아 식도 통증을 완화합니다." },
+  { name:"우루사",          disease:"피로, 육체피로, 간 기능 개선",      img:"https://via.placeholder.com/90x80?text=우루사", desc:"간 해독을 돕고 일상적인 피로를 회복시켜주는 영양제입니다." },
+  { name:"아로나민 골드",   disease:"피로, 신경통, 활력 저하",           img:"https://via.placeholder.com/90x80?text=아로나민", desc:"활성비타민 B군이 체내 피로 물질을 빠르게 제거합니다." },
+  { name:"삐콤씨",          disease:"피로, 체력 저하, 비타민 보충",      img:"https://via.placeholder.com/90x80?text=삐콤씨", desc:"스트레스와 만성 피로에 지친 분들을 위한 영양제입니다." },
+  { name:"지르텍",          disease:"알레르기, 알레르기 비염, 두드러기", img:"https://via.placeholder.com/90x80?text=지르텍", desc:"항히스타민제로 알레르기 증상을 차단합니다." },
+  { name:"클라리틴",        disease:"알레르기, 알레르기 비염, 재채기",   img:"https://via.placeholder.com/90x80?text=클라리틴", desc:"졸음 부작용이 비교적 적은 알레르기 약입니다." },
+  { name:"프렌즈 아이드롭", disease:"알레르기, 안구건조증, 눈 피로",     img:"https://via.placeholder.com/90x80?text=아이드롭", desc:"렌즈 착용 중에도 사용 가능한 인공눈물입니다." }
+];
+
+let currentMode='product', cart=[];
+
+function setTab(mode) {
+  currentMode=mode;
+  document.getElementById('tab-product').classList.remove('active');
+  document.getElementById('tab-disease').classList.remove('active');
+  const inp=document.getElementById('searchInput');
+  if(mode==='product'){document.getElementById('tab-product').classList.add('active');inp.placeholder="제품명을 입력하세요.";}
+  else{document.getElementById('tab-disease').classList.add('active');inp.placeholder="최종 병명/증상을 입력하세요.";}
+  inp.value=''; clearSearchView();
+}
+
+function performSearch() {
+  const keyword=document.getElementById('searchInput').value.trim().toLowerCase();
+  const contentArea=document.getElementById('contentArea');
+  if(!keyword){alert("검색어를 입력해주세요.");return;}
+  const results=mockDatabase.filter(item=>
+    currentMode==='product'?item.name.toLowerCase().includes(keyword):item.disease.toLowerCase().includes(keyword)
+  );
+  if(results.length>0){
+    contentArea.innerHTML=results.map(item=>`
+      <div class="product-card">
+        <div class="card-image"><img src="${item.img}" alt="${item.name}"></div>
+        <div class="card-info"><h4>${item.name}</h4><p>${item.desc}</p><span class="tag">#${item.disease.split(',')[0]}</span></div>
+        <button class="add-btn" onclick="addToCart('${item.name}')">담기</button>
+      </div>
+    `).join('');
+  } else {
+    contentArea.innerHTML=`<div class="empty-state"><span class="material-icons" style="font-size:40px;color:#ccc;">error_outline</span><p style="margin-top:10px;">검색 결과가 없습니다.<br><small style="color:#999;">추천 자가진단 병명: 감기, 장염, 두통, 피로, 알레르기</small></p></div>`;
+  }
+}
+
+function addToCart(name){ cart.push(name); alert(`${name}이(가) 장바구니에 담겼습니다!`); }
+function openCart(){
+  const modal=document.getElementById('cartModal');
+  document.getElementById('cartCount').innerText=`(${cart.length}개)`;
+  document.getElementById('cartList').innerHTML=cart.length===0
+    ?`<p style='color:#aaa;text-align:center;margin-top:20px;'>장바구니가 비어 있습니다.</p>`
+    :cart.map((item,i)=>`<div class="cart-item">${i+1}. ${item}</div>`).join('');
+  modal.style.display="flex";
+}
+function closeCart(){ document.getElementById('cartModal').style.display="none"; }
+function clearSearchView(){
+  document.getElementById('contentArea').innerHTML=`<div class="empty-state"><span class="material-icons icon">local_hospital</span><p>검색어를 입력해주세요.<br><small style="color:#aaa;">자가진단 후 결과 병명을 검색해보세요.</small></p></div>`;
+}
+function resetAppSilently(){ document.getElementById('searchInput').value=''; cart=[]; clearSearchView(); }
+
+document.addEventListener("DOMContentLoaded", ()=>{
+  const inp=document.getElementById('searchInput');
+  if(inp) inp.addEventListener('keypress', e=>{ if(e.key==='Enter') performSearch(); });
+  document.querySelectorAll('#alarmDaysBtns .day-btn').forEach(btn => {
+    btn.addEventListener('click', () => btn.classList.toggle('selected'));
+  });
+});
+
+function renderRecordPage() {
+  const container = document.getElementById('recordContent');
+  if (healthRecords.length === 0) {
+    container.innerHTML = `
+      <div class="record-empty">
+        <span class="material-icons">healing</span>
+        <p>아직 진단 기록이 없어요.<br>진단하러가기에서 설문을 완료하면<br>자동으로 여기에 저장됩니다.</p>
+      </div>`;
+    return;
+  }
+  const diagSet = new Set(healthRecords.map(r=>r.diagnosis.replace(' 추정','').split('+')[0].trim()));
+  const avgAcc = Math.round(healthRecords.reduce((s,r)=>s+r.accuracy,0)/healthRecords.length);
+  let html = `
+    <div class="record-summary-bar">
+      <div class="summary-stat"><div class="num">${healthRecords.length}</div><div class="lbl">총 진단 횟수</div></div>
+      <div class="summary-divider"></div>
+      <div class="summary-stat"><div class="num">${diagSet.size}</div><div class="lbl">진단 종류</div></div>
+      <div class="summary-divider"></div>
+      <div class="summary-stat"><div class="num">${avgAcc}%</div><div class="lbl">평균 정확도</div></div>
+    </div>`;
+  healthRecords.forEach((rec) => {
+    const topScore = rec.sortedScores[0];
+    const scoreChips = rec.sortedScores.map((s,i)=>
+      `<span class="score-chip ${i===0?'top':''}">${s.name} ${s.score}점</span>`
+    ).join('');
+    html += `
+      <div class="record-card">
+        <div class="record-card-header">
+          <span class="record-date">🗓 ${rec.date}</span>
+          <span class="record-tag">정확도 ${rec.accuracy}%</span>
+        </div>
+        <div class="record-body">
+          <div class="record-diagnosis">📋 ${rec.diagnosis}</div>
+          <div class="record-scores">${scoreChips}</div>
+          <div class="record-accuracy">최고 점수 항목: ${topScore.name} (${topScore.score}점)</div>
+        </div>
+        <button class="record-delete-btn" onclick="deleteRecord(${rec.recordId})">🗑 이 기록 삭제</button>
+      </div>`;
+  });
+  container.innerHTML = html;
+}
+
+function deleteRecord(recordId) {
+  if (!confirm('이 기록을 삭제할까요?')) return;
+  healthRecords = healthRecords.filter(r => r.recordId !== recordId);
+  renderRecordPage();
+}
+
+function renderProfilePage() {
+  const container = document.getElementById('profileContent');
+  const user = currentUser || { id:'게스트', phone:'-', email:'-', zonecode:'-', address:'-', addressDetail:'-' };
+  const totalDiag = healthRecords.length;
+  const recentDiag = healthRecords.length > 0 ? healthRecords[0].diagnosis : '없음';
+  const activeAlarmCount = alarms.filter(a=>a.enabled).length;
+
+  container.innerHTML = `
+    <div class="profile-hero">
+      <div class="profile-avatar"><span class="material-icons">person</span></div>
+      <div class="profile-name">${user.id}</div>
+      <div class="profile-id-badge">MediMatch 회원</div>
+    </div>
+    <div class="profile-section">
+      <div class="profile-stats-row">
+        <div class="profile-stat-card">
+          <div class="stat-num">${totalDiag}</div><div class="stat-lbl">진단 횟수</div>
+        </div>
+        <div class="profile-stat-card">
+          <div class="stat-num">${totalDiag > 0 ? Math.round(healthRecords.reduce((s,r)=>s+r.accuracy,0)/totalDiag) : 0}%</div>
+          <div class="stat-lbl">평균 정확도</div>
+        </div>
+        <div class="profile-stat-card">
+          <div class="stat-num">${activeAlarmCount}</div><div class="stat-lbl">활성 알림</div>
+        </div>
+      </div>
+    </div>
+    <div class="profile-section">
+      <div class="profile-section-title">계정 정보</div>
+      <div class="profile-info-card">
+        <div class="profile-info-row">
+          <div class="profile-info-icon"><span class="material-icons">badge</span></div>
+          <div><div class="profile-info-label">아이디</div><div class="profile-info-value">${user.id}</div></div>
+        </div>
+        <div class="profile-info-row">
+          <div class="profile-info-icon"><span class="material-icons">lock</span></div>
+          <div><div class="profile-info-label">비밀번호</div><div class="profile-info-value masked">••••••••</div></div>
+        </div>
+        <div class="profile-info-row">
+          <div class="profile-info-icon"><span class="material-icons">phone</span></div>
+          <div><div class="profile-info-label">휴대폰</div><div class="profile-info-value">${user.phone||'-'}</div></div>
+        </div>
+        <div class="profile-info-row">
+          <div class="profile-info-icon"><span class="material-icons">email</span></div>
+          <div><div class="profile-info-label">이메일</div><div class="profile-info-value">${user.email||'-'}</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="profile-section">
+      <div class="profile-section-title">주소 정보</div>
+      <div class="profile-info-card">
+        <div class="profile-info-row">
+          <div class="profile-info-icon"><span class="material-icons">local_post_office</span></div>
+          <div><div class="profile-info-label">우편번호</div><div class="profile-info-value">${user.zonecode||'-'}</div></div>
+        </div>
+        <div class="profile-info-row">
+          <div class="profile-info-icon"><span class="material-icons">home</span></div>
+          <div><div class="profile-info-label">주소</div><div class="profile-info-value" style="font-size:13px;">${user.address||'-'} ${user.addressDetail||''}</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="profile-section">
+      <div class="profile-section-title">최근 활동</div>
+      <div class="profile-info-card">
+        <div class="profile-info-row">
+          <div class="profile-info-icon"><span class="material-icons">history</span></div>
+          <div><div class="profile-info-label">최근 진단</div><div class="profile-info-value" style="font-size:13px;">${recentDiag}</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="profile-section">
+      <div class="profile-action-btn" onclick="switchTabFromBottom('record')">
+        <div class="profile-action-left"><span class="material-icons">favorite</span><span class="profile-action-label">내 건강 기록 보기</span></div>
+        <span class="material-icons arrow">chevron_right</span>
+      </div>
+      <div class="profile-action-btn" onclick="openAlarmModal()">
+        <div class="profile-action-left"><span class="material-icons">notifications_active</span><span class="profile-action-label">복약 알림 설정</span></div>
+        <span style="display:flex;align-items:center;gap:6px;">
+          ${activeAlarmCount > 0 ? `<span style="background:#1A73E8;color:white;font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;">${activeAlarmCount}개 활성</span>` : ''}
+          <span class="material-icons arrow">chevron_right</span>
+        </span>
+      </div>
+    </div>
+    <button class="logout-btn" onclick="doLogout()">
+      <span class="material-icons" style="font-size:16px;vertical-align:middle;margin-right:4px;">logout</span>로그아웃
+    </button>
+  `;
+}
+
+function doLogout() {
+  if (!confirm('로그아웃 하시겠습니까?')) return;
+  stopAlarmChecker();
+  if (currentUser) currentUser.alarms = alarms;
+  currentUser = null;
+  healthRecords = [];
+  alarms = [];
+  hideAll();
+  commonLogo.style.display = '';
+  document.getElementById('loginId').value = '';
+  document.getElementById('loginPw').value = '';
+  loginPage.classList.add('active');
+}
+
+const DAY_NAMES = ['일','월','화','수','목','금','토'];
+
+function openAlarmModal() {
+  document.getElementById('alarmAddForm').style.display = 'none';
+  document.getElementById('alarmMedName').value = '';
+  document.getElementById('alarmTime').value = '08:00';
+  document.querySelectorAll('#alarmDaysBtns .day-btn').forEach(b => b.classList.add('selected'));
+  renderAlarmList();
+  document.getElementById('alarmModal').style.display = 'flex';
+}
+
+function closeAlarmModal() {
+  document.getElementById('alarmModal').style.display = 'none';
+  if (currentUser) currentUser.alarms = alarms;
+}
+
+function toggleAlarmAddForm() {
+  const form = document.getElementById('alarmAddForm');
+  form.style.display = form.style.display === 'none' ? 'block' : 'none';
+}
+
+function addAlarm() {
+  const medName = document.getElementById('alarmMedName').value.trim();
+  const time    = document.getElementById('alarmTime').value;
+  const selectedDays = Array.from(document.querySelectorAll('#alarmDaysBtns .day-btn.selected'))
+                            .map(b => parseInt(b.dataset.day));
+  if (!medName) { alert('약 이름을 입력해주세요.'); return; }
+  if (!time)    { alert('복용 시간을 선택해주세요.'); return; }
+  if (selectedDays.length === 0) { alert('최소 하나의 요일을 선택해주세요.'); return; }
+
+  const alarm = { id: Date.now(), medName, time, days: selectedDays, enabled: true };
+  alarms.push(alarm);
+  if (currentUser) currentUser.alarms = alarms;
+
+  document.getElementById('alarmMedName').value = '';
+  document.getElementById('alarmTime').value = '08:00';
+  document.querySelectorAll('#alarmDaysBtns .day-btn').forEach(b => b.classList.add('selected'));
+  document.getElementById('alarmAddForm').style.display = 'none';
+
+  renderAlarmList();
+  scheduleAlarmCheck();
+}
+
+function deleteAlarm(id) {
+  alarms = alarms.filter(a => a.id !== id);
+  if (currentUser) currentUser.alarms = alarms;
+  renderAlarmList();
+}
+
+function toggleAlarmEnabled(id) {
+  const alarm = alarms.find(a => a.id === id);
+  if (alarm) alarm.enabled = !alarm.enabled;
+  if (currentUser) currentUser.alarms = alarms;
+  renderAlarmList();
+}
+
+function renderAlarmList() {
+  const listEl = document.getElementById('alarmList');
+  document.getElementById('alarmCount').textContent = `(${alarms.length}개)`;
+
+  if (alarms.length === 0) {
+    listEl.innerHTML = `
+      <div class="alarm-empty">
+        <span class="material-icons">alarm_off</span>
+        아직 등록된 복약 알림이 없어요.<br>아래 버튼으로 추가해보세요.
+      </div>`;
+    return;
+  }
+
+  listEl.innerHTML = alarms.map(alarm => {
+    const daysLabel = alarm.days.length === 7
+      ? '매일'
+      : alarm.days.map(d => DAY_NAMES[d]).join(', ');
+    return `
+      <div class="alarm-item">
+        <div class="alarm-item-left">
+          <div class="alarm-dot ${alarm.enabled ? '' : 'off'}"></div>
+          <div>
+            <div class="alarm-name">💊 ${alarm.medName}</div>
+            <div class="alarm-time">⏰ ${alarm.time}</div>
+            <span class="alarm-days-tag">${daysLabel}</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px;">
+          <label class="alarm-toggle">
+            <input type="checkbox" ${alarm.enabled ? 'checked' : ''} onchange="toggleAlarmEnabled(${alarm.id})">
+            <span class="alarm-slider"></span>
+          </label>
+          <button class="alarm-delete-btn" onclick="deleteAlarm(${alarm.id})">
+            <span class="material-icons" style="font-size:16px;">delete</span>
+          </button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+let alarmCheckerInterval = null;
+let firedAlarms = new Set();
+
+function startAlarmChecker() {
+  stopAlarmChecker();
+  scheduleAlarmCheck();
+  alarmCheckerInterval = setInterval(scheduleAlarmCheck, 30000);
+}
+
+function stopAlarmChecker() {
+  if (alarmCheckerInterval) { clearInterval(alarmCheckerInterval); alarmCheckerInterval = null; }
+}
+
+function scheduleAlarmCheck() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2,'0');
+  const mm = String(now.getMinutes()).padStart(2,'0');
+  const currentTime = `${hh}:${mm}`;
+  const currentDay  = now.getDay();
+  const dateKey = now.toLocaleDateString('ko-KR');
+
+  alarms.forEach(alarm => {
+    if (!alarm.enabled) return;
+    if (!alarm.days.includes(currentDay)) return;
+    if (alarm.time !== currentTime) return;
+    const fireKey = `${alarm.id}_${dateKey}_${currentTime}`;
+    if (firedAlarms.has(fireKey)) return;
+    firedAlarms.add(fireKey);
+    showAlarmToast(alarm.medName, alarm.time);
+  });
+}
+
+function showAlarmToast(medName, time) {
+  const wrapper = document.querySelector('.phone-wrapper');
+  const toast = document.createElement('div');
+  toast.className = 'alarm-ring-toast';
+  toast.innerHTML = `<span class="material-icons" style="font-size:16px;">alarm</span> 💊 ${medName} 복용 시간입니다! (${time})`;
+  wrapper.appendChild(toast);
+  setTimeout(() => { toast.style.opacity='0'; toast.style.transition='opacity 0.5s'; }, 4000);
+  setTimeout(() => { if(toast.parentNode) toast.parentNode.removeChild(toast); }, 4600);
+}
+
+let leafletMap = null;
+function initLeafletMap() {
+  if (leafletMap) return;
+  const center = [36.1410, 128.3470];
+  leafletMap = L.map('leafletMap', { center, zoom: 15, zoomControl: true });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    maxZoom: 19, subdomains: ['a','b','c']
+  }).addTo(leafletMap);
+  L.marker(center, {
+    icon: L.divIcon({ html: '<div style="background:#1A73E8;color:white;padding:4px 8px;border-radius:8px;font-size:11px;font-weight:bold;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);">🏫 구미제일고</div>', className:'', iconAnchor:[50,10] })
+  }).addTo(leafletMap);
+  [
+    {name:"한빛약국",   lat:36.1405,lng:128.3462,phone:"054-457-5116"},
+    {name:"터미널약국", lat:36.1227,lng:128.3507,phone:"054-453-8553"},
+    {name:"희망약국",   lat:36.1242,lng:128.3425,phone:"054-452-9352"},
+    {name:"신평약국",   lat:36.1235,lng:128.3620,phone:"054-463-2674"},
+    {name:"아시아약국", lat:36.1229,lng:128.3635,phone:"054-463-2458"},
+    {name:"일신약국",   lat:36.1237,lng:128.3629,phone:"054-463-1130"},
+    {name:"송정약국",   lat:36.1192,lng:128.3490,phone:"054-452-8416"}
+  ].forEach(p=>{
+    L.marker([p.lat,p.lng],{
+      icon:L.divIcon({html:`<div style="background:#FF4D6D;color:white;padding:3px 7px;border-radius:6px;font-size:11px;font-weight:bold;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);">💊 ${p.name}</div>`,className:'',iconAnchor:[40,10]})
+    }).addTo(leafletMap).bindPopup(`<b>${p.name}</b><br>📞 ${p.phone}`);
+  });
+}
+</script>
+</body>
+</html>
